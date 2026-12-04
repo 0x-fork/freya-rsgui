@@ -25,7 +25,7 @@ pub(crate) fn dashboard_search_toggle() {
         1.,
     );
     runner.animation_clock().disable();
-    runner.click_cursor((20., 12.));
+    runner.click_at((20., 12.));
     runner.render_to_surface();
     crate::profile(|| {
         dashboard_hide_frame(&mut runner);

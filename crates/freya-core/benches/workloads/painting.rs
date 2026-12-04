@@ -26,7 +26,12 @@ use freya_engine::prelude::{
     SkData,
     SkImage,
 };
-use freya_testing::TestingRunner;
+use freya_testing::{
+    TestingNode,
+    TestingRunner,
+    find,
+};
+use torin::prelude::CursorPoint;
 
 const ITERATIONS: usize = if cfg!(feature = "hotpath-callgrind") {
     10
@@ -334,17 +339,14 @@ fn paint_frames(
     }
 }
 
-fn button_centers(runner: &TestingRunner) -> Vec<(f64, f64)> {
-    runner.find_many(|node, element| {
-        Rect::try_downcast(element)
-            .filter(|rect| {
-                rect.accessibility.builder.role() == AccessibilityRole::Button && node.is_visible()
-            })
-            .map(|_| {
-                let center = node.layout().visible_area().center();
-                (f64::from(center.x), f64::from(center.y))
-            })
-    })
+fn button_centers(runner: &TestingRunner) -> Vec<CursorPoint> {
+    runner
+        .query(&find::role(AccessibilityRole::Button))
+        .all()
+        .iter()
+        .filter(|node| node.is_visible())
+        .map(TestingNode::center)
+        .collect()
 }
 
 fn mount(app: impl Into<AppComponent>) -> (TestingRunner, Rc<Cell<usize>>) {
@@ -369,7 +371,7 @@ pub(crate) fn small_ui() {
     assert_eq!(targets.len(), 2);
 
     paint_interactions(&mut runner, |runner, iteration| {
-        runner.click_cursor(targets[iteration % targets.len()]);
+        runner.click_at(targets[iteration % targets.len()]);
     });
     assert_eq!(count.get(), ITERATIONS);
 }
@@ -381,7 +383,7 @@ pub(crate) fn medium_ui() {
     assert_eq!(targets.len(), 12);
 
     paint_interactions(&mut runner, |runner, iteration| {
-        runner.click_cursor(targets[iteration % targets.len()]);
+        runner.click_at(targets[iteration % targets.len()]);
     });
     assert_eq!(count.get(), ITERATIONS);
 }
@@ -402,7 +404,7 @@ pub(crate) fn large_switches() {
 
     paint_interactions(&mut runner, |runner, iteration| {
         let index = 1 + iteration * 17 % (COLUMNS * ROWS - 1);
-        runner.click_cursor((
+        runner.click_at((
             (index % COLUMNS) as f64 * f64::from(CELL_WIDTH) + 24.,
             (index / COLUMNS) as f64 * f64::from(CELL_HEIGHT) + 14.,
         ));
@@ -425,13 +427,13 @@ pub(crate) fn images_medium() {
         1.,
     );
     runner.render_to_surface();
-    runner.move_cursor((-10., -10.));
+    runner.move_cursor_to((-10., -10.));
     runner.render_to_surface();
     count.set(0);
 
     paint_interactions(&mut runner, |runner, iteration| {
         let index = iteration % 10;
-        runner.move_cursor((
+        runner.move_cursor_to((
             (index % 5) as f64 * 180. + 90.,
             (index / 5) as f64 * 300. + 150.,
         ));
@@ -448,7 +450,7 @@ pub(crate) fn medium_text() {
             key: (&index).into(),
         }))
     });
-    paint_interactions(&mut runner, |runner, _| runner.click_cursor((100., 40.)));
+    paint_interactions(&mut runner, |runner, _| runner.click_at((100., 40.)));
     assert_eq!(count.get(), ITERATIONS);
 }
 
@@ -461,7 +463,7 @@ pub(crate) fn large_text() {
             key: (&index).into(),
         }))
     });
-    paint_interactions(&mut runner, |runner, _| runner.click_cursor((100., 40.)));
+    paint_interactions(&mut runner, |runner, _| runner.click_at((100., 40.)));
     assert_eq!(count.get(), ITERATIONS);
 }
 
@@ -507,7 +509,7 @@ pub(crate) fn medium_code_editor_typing() {
 pub(crate) fn medium_scrolling() {
     let (mut runner, _) = mount(|| ScrollView::new().children((0..200).map(scroll_item)));
     paint_interactions(&mut runner, |runner, _| {
-        runner.scroll((450., 300.), (0., -32.))
+        runner.scroll_at((450., 300.), (0., -32.))
     });
 }
 
@@ -519,7 +521,7 @@ pub(crate) fn medium_virtualscrolling() {
             .item_size(32.)
     });
     paint_interactions(&mut runner, |runner, _| {
-        runner.scroll((450., 300.), (0., -32.))
+        runner.scroll_at((450., 300.), (0., -32.))
     });
 }
 
