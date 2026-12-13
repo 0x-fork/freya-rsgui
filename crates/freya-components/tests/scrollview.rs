@@ -222,7 +222,7 @@ fn scroll_view_auto_hide_scrollbars() {
                 .auto_hide_scrollbars(auto_hide_scrollbars)
                 .scrollbar(move |context: ScrollBarContext| {
                     assert_eq!(context.auto_hide_scrollbars, auto_hide_scrollbars);
-                    ScrollBar::new(context).into()
+                    ScrollBar::new(context)
                 })
                 .child(rect().width(Size::px(1000.)).height(Size::px(1000.)))
         });
@@ -694,7 +694,6 @@ fn scroll_views_page_and_jump_along_the_scrollable_axis() {
                                     } else {
                                         Size::px(item.size)
                                     })
-                                    .into()
                             },
                             controller,
                         )
@@ -988,7 +987,7 @@ fn snap_to_end_tracks_smooth_scroll_target_during_growth() {
                 let (controller, items) = use_consume::<(ScrollController, State<usize>)>();
                 if virtualized {
                     VirtualScrollView::new_controlled(
-                        |item, _| rect().key(item.index).height(Size::px(item.size)).into(),
+                        |item, _| rect().key(item.index).height(Size::px(item.size)),
                         controller,
                     )
                     .item_size(50.)

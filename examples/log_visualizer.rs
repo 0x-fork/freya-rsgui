@@ -55,7 +55,6 @@ fn app() -> impl IntoElement {
                     .body()
                     .max_lines(1)
                     .text(format!("{number:06}  {message}"))
-                    .into()
             })
             .snap_to_end(true)
             .length(lines.read().len())

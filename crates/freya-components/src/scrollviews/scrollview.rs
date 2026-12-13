@@ -72,7 +72,7 @@ pub struct ScrollView {
     drag_scrolling: bool,
     snap_to_end: bool,
     on_sized: Option<EventHandler<Event<SizedEventData>>>,
-    scrollbar: Callback<ScrollBarContext, Element>,
+    scrollbar: ElementCallback<ScrollBarContext>,
     key: DiffKey,
 }
 
@@ -193,7 +193,7 @@ impl ScrollView {
     }
 
     /// Sets the renderer used for each visible scrollbar.
-    pub fn scrollbar(mut self, scrollbar: impl Into<Callback<ScrollBarContext, Element>>) -> Self {
+    pub fn scrollbar(mut self, scrollbar: impl Into<ElementCallback<ScrollBarContext>>) -> Self {
         self.scrollbar = scrollbar.into();
         self
     }

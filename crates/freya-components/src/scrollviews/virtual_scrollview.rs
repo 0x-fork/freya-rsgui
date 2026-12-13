@@ -154,6 +154,7 @@ pub struct VirtualItem {
 /// Unlike [`ScrollView`](crate::scrollviews::ScrollView), which lays out every child even when it is
 /// off screen, a `VirtualScrollView` takes a builder closure and only calls it for the items that
 /// are actually visible, so the cost stays roughly constant no matter how long the list is.
+/// The builder can return any type that implements [`IntoElement`].
 ///
 /// It needs two things to know which items fall inside the viewport:
 /// [`item_size`](VirtualScrollView::item_size), the fixed size of each item along the scroll axis,
@@ -171,7 +172,6 @@ pub struct VirtualItem {
 ///                 .height(Size::px(item.size))
 ///                 .padding(4.)
 ///                 .child(format!("Item {}", item.index))
-///                 .into()
 ///         })
 ///         .length(300usize)
 ///         .item_size(25.),
@@ -181,7 +181,7 @@ pub struct VirtualItem {
 ///
 /// See the [interactive components demo](https://freyaui.dev/demo).
 #[derive(Clone)]
-pub struct VirtualScrollView<D, B: Fn(VirtualItem, &D) -> Element> {
+pub struct VirtualScrollView<D, B> {
     builder: B,
     builder_data: D,
     item_size: ItemSize,
@@ -196,17 +196,17 @@ pub struct VirtualScrollView<D, B: Fn(VirtualItem, &D) -> Element> {
     invert_scroll_wheel: bool,
     drag_scrolling: bool,
     snap_to_end: bool,
-    scrollbar: Callback<ScrollBarContext, Element>,
+    scrollbar: ElementCallback<ScrollBarContext>,
     key: DiffKey,
 }
 
-impl<D: PartialEq, B: Fn(VirtualItem, &D) -> Element> LayoutExt for VirtualScrollView<D, B> {
+impl<D: PartialEq, B> LayoutExt for VirtualScrollView<D, B> {
     fn layout_mut(&mut self) -> &mut LayoutData {
         &mut self.layout
     }
 }
 
-impl<D: PartialEq, B: Fn(VirtualItem, &D) -> Element> DirectionExt for VirtualScrollView<D, B> {
+impl<D: PartialEq, B> DirectionExt for VirtualScrollView<D, B> {
     /// Sets the axis the items flow and scroll in.
     fn direction(mut self, direction: Direction) -> Self {
         self.layout.direction = direction;
@@ -214,15 +214,15 @@ impl<D: PartialEq, B: Fn(VirtualItem, &D) -> Element> DirectionExt for VirtualSc
     }
 }
 
-impl<D: PartialEq, B: Fn(VirtualItem, &D) -> Element> ContainerSizeExt for VirtualScrollView<D, B> {}
+impl<D: PartialEq, B> ContainerSizeExt for VirtualScrollView<D, B> {}
 
-impl<D: PartialEq, B: Fn(VirtualItem, &D) -> Element> KeyExt for VirtualScrollView<D, B> {
+impl<D: PartialEq, B> KeyExt for VirtualScrollView<D, B> {
     fn key_mut(&mut self) -> &mut DiffKey {
         &mut self.key
     }
 }
 
-impl<D: PartialEq, B: Fn(VirtualItem, &D) -> Element> PartialEq for VirtualScrollView<D, B> {
+impl<D: PartialEq, B> PartialEq for VirtualScrollView<D, B> {
     fn eq(&self, other: &Self) -> bool {
         self.builder_data == other.builder_data
             && self.item_size == other.item_size
@@ -239,7 +239,7 @@ impl<D: PartialEq, B: Fn(VirtualItem, &D) -> Element> PartialEq for VirtualScrol
     }
 }
 
-impl<B: Fn(VirtualItem, &()) -> Element> VirtualScrollView<(), B> {
+impl<E: IntoElement, B: Fn(VirtualItem, &()) -> E> VirtualScrollView<(), B> {
     /// Creates a virtual scroll view that builds each item on demand from its [`VirtualItem`].
     pub fn new(builder: B) -> Self {
         Self {
@@ -295,8 +295,8 @@ impl<B: Fn(VirtualItem, &()) -> Element> VirtualScrollView<(), B> {
     }
 }
 
-impl<D, B: Fn(VirtualItem, &D) -> Element> VirtualScrollView<D, B> {
-    /// Like [`new`](Self::new) but passes shared `builder_data` to every item build.
+impl<D, E: IntoElement, B: Fn(VirtualItem, &D) -> E> VirtualScrollView<D, B> {
+    /// Like [`new`](VirtualScrollView::new) but passes shared `builder_data` to every item build.
     ///
     /// The builder closure cannot be compared across renders, so data captured inside it never
     /// triggers a rebuild. Passing the data here instead makes it part of the view's `PartialEq`,
@@ -313,7 +313,6 @@ impl<D, B: Fn(VirtualItem, &D) -> Element> VirtualScrollView<D, B> {
     ///             .key(item.index)
     ///             .height(Size::px(item.size))
     ///             .child(items[item.index].clone())
-    ///             .into()
     ///     })
     ///     .length(items.read().len())
     ///     .item_size(25.)
@@ -431,7 +430,7 @@ impl<D, B: Fn(VirtualItem, &D) -> Element> VirtualScrollView<D, B> {
     }
 
     /// Sets the renderer used for each visible scrollbar.
-    pub fn scrollbar(mut self, scrollbar: impl Into<Callback<ScrollBarContext, Element>>) -> Self {
+    pub fn scrollbar(mut self, scrollbar: impl Into<ElementCallback<ScrollBarContext>>) -> Self {
         self.scrollbar = scrollbar.into();
         self
     }
@@ -484,10 +483,10 @@ impl<D, B: Fn(VirtualItem, &D) -> Element> VirtualScrollView<D, B> {
     }
 }
 
-impl<D: PartialEq + 'static, B: Fn(VirtualItem, &D) -> Element + 'static> Component
+impl<D: PartialEq + 'static, E: IntoElement, B: Fn(VirtualItem, &D) -> E + 'static> Component
     for VirtualScrollView<D, B>
 {
-    fn render(self: &VirtualScrollView<D, B>) -> impl IntoElement {
+    fn render(&self) -> impl IntoElement {
         let a11y_id = use_a11y();
         let mut timeout = use_timeout(|| Duration::from_millis(800));
         let mut pressing_shift = use_state(|| false);
@@ -760,7 +759,7 @@ impl<D: PartialEq + 'static, B: Fn(VirtualItem, &D) -> Element + 'static> Compon
                         ItemSize::Dynamic(callback) => callback.call(index),
                     },
                 };
-                (self.builder)(item, &self.builder_data)
+                (self.builder)(item, &self.builder_data).into_element()
             })
             .collect::<Vec<Element>>();
 
